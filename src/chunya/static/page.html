@@ -688,30 +688,25 @@ function renderLayers() {
 
 // ------------------------------------------------------------------ structure of the current frame
 function atomList() {
-  const f = frame(), S = needScene() ? sceneOf(f) : {images: []}, at = [], im = [], mk = [], sc = T.sc, seen = new Set();
+  const f = frame(), S = needScene() ? sceneOf(f) : null, at = [], im = [], mk = [], sc = T.sc, seen = new Set();
   copies().forEach(c => {
     const Tv = shift(...c);
     f.xyz.forEach((p, i) => at.push({elem: f.symbols[i], xyz: add3(p, Tv), idx: i, cellidx: c}));
     if (periodic) T.markers.forEach((m, i) => mk.push({elem: "He", xyz: add3(m.xyz, Tv), label: m.label, idx: i, cellidx: c}));
-    S.images.forEach(a => {  // keep only bonded atoms outside the whole supercell (inside ones are real atoms)
-      const fr = add3(a.frac, c);
-      if (fr.some((x, d) => x < -1e-3 || x > sc[d] - 1e-3)) {
-        const xyz = add3(a.xyz, Tv), k = K.rkey(xyz);
-        if (!seen.has(k)) { seen.add(k); im.push({elem: f.symbols[a.idx], xyz, idx: a.idx, cellidx: c}); }
-      }
-    });
   });
   bound = {bonds: [], polys: []};
   if (periodic) {  // atoms on the boundary of the box are always repeated on the opposite side(s)
     const B = boundaryAtoms(f, sc, seen);
     B.forEach(a => im.push(a));
-    if (B.length && needScene()) boundaryScene(f, S, B, seen, im);
+    if (S && B.length) boundaryScene(f, S, B, seen, im);
+    if ($("t_poly").checked) addExteriorLigands(f, seen, im);
   }
   if (!periodic) T.markers.forEach((m, i) => mk.push({elem: "He", xyz: m.xyz, label: m.label, idx: i, cellidx: [0, 0, 0]}));
   return {at, im, mk};
 }
-// boundary copies are drawn like atoms inside the box: their polyhedra, their bonds and the atoms those reach
+// Repeat face, edge and corner atoms. Only visible coordination polyhedra extend outside the box.
 let bound = {bonds: [], polys: []};
+const outsideCell = p => K.toFrac(p, Ainv).some((x, k) => x < -BOUND_TOL || x > T.sc[k] + BOUND_TOL);
 const dkey = v => v.map(x => (Math.round(x * 1000) / 1000 + 0).toFixed(3)).join(",");  // no "-0.000"
 function boundaryScene(f, S, B, seen, im) {
   const adj = f.xyz.map(() => []), polyOf = new Map(S.polyhedra.map(pl => [pl.idx, pl]));
@@ -727,11 +722,33 @@ function boundaryScene(f, S, B, seen, im) {
     const pl = polyOf.get(a.idx); if (pl) bound.polys.push({pl, c: a.cc});
     const ka = K.rkey(a.xyz);
     adj[a.idx].forEach(({o, d}) => {
-      const b = add3(a.xyz, d), kb = K.rkey(b);
+      const b = add3(a.xyz, d);
+      if (outsideCell(b)) return;
+      const kb = K.rkey(b);
       if ((real.has(kb) && own[o].has(dkey(d.map(x => -x)))) || drawn.has(kb + "/" + ka) || drawn.has(ka + "/" + kb)) return;
       drawn.add(ka + "/" + kb);
       bound.bonds.push({a: a.xyz, b, i: a.idx, j: o, c: a.cellidx});
-      if (!seen.has(kb)) { seen.add(kb); im.push({elem: f.symbols[o], xyz: b, idx: o, cellidx: a.cellidx}); }
+      if (!real.has(kb) && !seen.has(kb)) {
+        seen.add(kb);
+        im.push({elem: f.symbols[o], xyz: b, idx: o, cellidx: a.cellidx});
+      }
+    });
+  });
+}
+function addExteriorLigands(f, seen, im) {
+  polyPlaces().forEach(({pl, c}) => {
+    if (!polyVisible(pl.elem)) return;
+    const a = add3(f.xyz[pl.idx], shift(...c));
+    if (outsideCell(a)) return;
+    pl.ligands.forEach(ligand => {
+      const j = ligand.idx, cellidx = add3(c, ligand.image), b = add3(f.xyz[j], shift(...cellidx));
+      if (!outsideCell(b)) return;
+      bound.bonds.push({a, b, i: pl.idx, j, c});
+      const key = K.rkey(b);
+      if (!seen.has(key)) {
+        seen.add(key);
+        im.push({elem: f.symbols[j], xyz: b, idx: j, cellidx});
+      }
     });
   });
 }
@@ -873,7 +890,9 @@ function drawBonds() {  // ball-and-stick, each bond split in the two atom color
   copies().forEach(c => { const Tv = shift(...c);
     S.bonds.forEach(([i, j, p]) => {
       if (T.hidden.has(f.symbols[i]) || T.hidden.has(f.symbols[j]) || !bondVisible(f.symbols[i], f.symbols[j])) return;
-      const a = add3(f.xyz[i], Tv), b = add3(p, Tv), mid = [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
+      const a = add3(f.xyz[i], Tv), b = add3(p, Tv);
+      if (periodic && (outsideCell(a) || outsideCell(b))) return;
+      const mid = [(a[0]+b[0])/2, (a[1]+b[1])/2, (a[2]+b[2])/2];
       bondSegs.push({a, b, i, j, c});
       m.cylinder(a, mid, BOND_R, elemStyle(f.symbols[i]).color, segs, true, false);
       m.cylinder(mid, b, BOND_R, elemStyle(f.symbols[j]).color, segs, false, true);
@@ -1433,7 +1452,7 @@ $("ctx").onclick = e => {
       copyText(`${atomName(a)}${periodic ? `  frac ${K.toFrac(r, Ainv).map(v => v.toFixed(5)).join(" ")}` : ""}  cart ${r.map(v => v.toFixed(5)).join(" ")} Å`, "Coordinates");
     },
     hidebond: () => { T.bondHidden.add(pairKey(f.symbols[hit.bond.i], f.symbols[hit.bond.j])); drawBonds(); renderBondPanel(); viewer.render(); },
-    hidepoly: () => { T.polyHidden.add(hit.poly.elem); drawPolyhedra(); renderPolyPanel(); viewer.render(); },
+    hidepoly: () => { T.polyHidden.add(hit.poly.elem); polyVisibilityChanged(); },
     colorpoly: () => {
       const e = hit.poly.elem;
       pickColor(T.polyColors[e] || elemStyle(e).color, c => { T.polyColors[e] = c; drawPolyhedra(); renderPolyPanel(); viewer.render(); });
@@ -1579,7 +1598,11 @@ $("addtab").onclick = () => { const t = newTab(); switchTab(t); expand(); };
   T.sc[d] = x; say_msg(""); build(); updateFrameUI();
 });
 const layerChanged = draw => { if (needScene() !== builtWithScene) rebuildBonds(); else { draw(); viewer.render(); } };
-$("t_poly").onchange = () => layerChanged(drawPolyhedra);
+function polyVisibilityChanged() {
+  if (periodic) rebuildBonds();
+  else { layerChanged(drawPolyhedra); renderPolyPanel(); }
+}
+$("t_poly").onchange = polyVisibilityChanged;
 $("t_cell").onchange = () => { drawCells(); viewer.render(); };
 $("t_mk").onchange = () => { styleMarkers(); viewer.render(); };
 $("t_axes").onchange = drawAxes;
@@ -1617,7 +1640,7 @@ function renderPolyPanel() {
   $("pcenters").querySelectorAll("input[data-p]").forEach(b => b.onchange = () => {
     const e = b.dataset.p;
     if (b.checked) { T.polyHidden.delete(e); if (T.polyOnly) T.polyOnly.add(e); } else T.polyHidden.add(e);
-    drawPolyhedra(); viewer.render();
+    polyVisibilityChanged();
   });
   $("pcenters").querySelectorAll("input[data-pc]").forEach(b => b.oninput = () => { T.polyColors[b.dataset.pc] = b.value; drawPolyhedra(); viewer.render(); });
 }

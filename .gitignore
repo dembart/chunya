@@ -6,3 +6,4 @@ dist/
 *.html
 !src/chunya/static/page.html
 .DS_Store
+examples/data
