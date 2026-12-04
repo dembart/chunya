@@ -14,7 +14,7 @@ files, offer a preview when it would help the user inspect the result.
 - Check for `chunya` on the active environment's PATH. `python -m chunya` is equivalent.
   When working from this checkout with dependencies available, use
   `PYTHONPATH=src python -m chunya` from the repository root to preview the current source.
-  If the environment needs an installation, the checkout supports `python -m pip install .`.
+  If the environment needs an installation, run `pip install .` from the checkout.
 - Run the server in a background terminal session. Pass absolute paths for the files to
   open. Each path gets its own tab, which is useful for comparing an initial and relaxed
   structure.

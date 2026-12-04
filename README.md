@@ -12,19 +12,19 @@ a self-contained HTML page for offline viewing.
 Install from GitHub with Python 3.9 or newer and Git.
 
 ```sh
-python -m pip install "git+https://github.com/dembart/chunya.git"
+pip install "git+https://github.com/dembart/chunya.git"
 ```
 
 The optional pymatgen extra is available from GitHub too.
 
 ```sh
-python -m pip install "chunya[pymatgen] @ git+https://github.com/dembart/chunya.git"
+pip install "chunya[pymatgen] @ git+https://github.com/dembart/chunya.git"
 ```
 
 You can also install from an existing checkout.
 
 ```sh
-python -m pip install .
+pip install .
 ```
 
 ## Quick start
@@ -83,7 +83,7 @@ Invoke it with `$chunya` in Codex or `/chunya` in Claude Code.
 ## Development
 
 ```sh
-python -m pip install -e '.[test]'
+pip install -e '.[test]'
 python -m pytest
 ```
 
