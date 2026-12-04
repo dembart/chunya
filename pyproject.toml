@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chunya"
+version = "0.1.0"
+description = "Interactive molecular and crystal structure viewer for Jupyter and the browser: VESTA-style polyhedra, isosurfaces, trajectories, drag-and-drop"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Artem Dembitskiy"}]
+requires-python = ">=3.9"
+dependencies = ["numpy", "ase"]
+classifiers = ["License :: OSI Approved :: MIT License", "Programming Language :: Python :: 3",
+               "Topic :: Scientific/Engineering :: Chemistry", "Topic :: Scientific/Engineering :: Visualization"]
+
+[project.optional-dependencies]
+pymatgen = ["pymatgen"]
+test = ["pytest"]
+
+[project.scripts]
+chunya = "chunya.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+chunya = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
