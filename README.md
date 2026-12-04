@@ -1,4 +1,5 @@
-<img src="logo.png" width="96" align="right" alt="Chunya">
+<img src="logo.png" width="196" alt="Chunya" style="display: block; margin: 0 auto;">
+
 
 # Chunya
 
