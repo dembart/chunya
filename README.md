@@ -29,23 +29,26 @@ pip install .
 
 ## Quick start
 
-Open a structure from the command line, save an HTML page, or compare files in separate tabs.
-
-```sh
-chunya LiFePO4.cif
-chunya POSCAR -o structure.html
-chunya --serve POSCAR CONTCAR
-```
-
-In Jupyter, leave `view(atoms)` as the last expression in a cell to display it
-inline. Use `.save()` to write a standalone page.
+Build a rocksalt lithium fluoride (LiF) cell with ASE, then save it as a CIF
+and a standalone HTML page. In Jupyter, leave `view(atoms)` as the last
+expression in a cell to display the structure inline.
 
 ```python
 from ase.build import bulk
+from ase.io import write
 from chunya import view
 
-atoms = bulk("Cu", "fcc", a=3.61)
-view(atoms, supercell=(2, 2, 2)).save("copper.html")
+atoms = bulk("LiF", "rocksalt", a=4.03, cubic=True)
+write("lif.cif", atoms)
+view(atoms).save("lif.html")
+```
+
+Open the generated CIF from the command line, export HTML, or compare separate files in tabs.
+
+```sh
+chunya lif.cif
+chunya lif.cif -o structure.html
+chunya --serve POSCAR CONTCAR
 ```
 
 Common inputs include CIF, POSCAR/CONTCAR, XYZ/Extended XYZ, ASE `.traj`,
